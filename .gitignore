@@ -14,3 +14,5 @@
 **/node_modules/
 **/dist/
 "@ | Add-Content .gitignore
+# IDE files
+.vscode/
