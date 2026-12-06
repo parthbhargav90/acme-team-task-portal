@@ -22,7 +22,7 @@ pipeline {
     }
 
     environment {
-        IMAGE_NAMESPACE = 'YOUR_DOCKERHUB_USERNAME'
+        IMAGE_NAMESPACE = 'parth9912'
         APP = 'acme-task-portal'
         REGISTRY = 'docker.io'
     }
