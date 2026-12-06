@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Service
+metadata: { name: acme-frontend, namespace: acme }
+spec:
+  selector: { app: acme-frontend }
+  ports: [{ port: 80, targetPort: 80 }]
+  type: ClusterIP

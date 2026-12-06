@@ -1,0 +1,16 @@
+@"
+
+# Java / Maven build artifacts
+**/target/
+*.jar
+*.war
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Node build artifacts
+**/node_modules/
+**/dist/
+"@ | Add-Content .gitignore

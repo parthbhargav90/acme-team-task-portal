@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: acme-backend, namespace: acme }
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector: { matchLabels: { app: acme-backend } }
+  template:
+    metadata: { labels: { app: acme-backend } }
+    spec:
+      containers:
+      - name: backend
+        image: YOUR_DOCKERHUB_USERNAME/acme-task-portal-backend:latest
+        imagePullPolicy: Always
+        ports: [{ containerPort: 8081 }]
+        env:
+        - name: SPRING_DATASOURCE_URL
+          value: jdbc:postgresql://postgres:5432/acme
+        - name: SPRING_DATASOURCE_USERNAME
+          valueFrom: { secretKeyRef: { name: postgres-secret, key: POSTGRES_USER } }
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom: { secretKeyRef: { name: postgres-secret, key: POSTGRES_PASSWORD } }
+        readinessProbe:
+          httpGet: { path: /actuator/health/readiness, port: 8081 }
+          initialDelaySeconds: 25
+          periodSeconds: 10
+        livenessProbe:
+          httpGet: { path: /actuator/health/liveness, port: 8081 }
+          initialDelaySeconds: 40
+          periodSeconds: 15
+        resources:
+          requests: { cpu: 200m, memory: 384Mi }
+          limits: { cpu: 1000m, memory: 768Mi }

@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: acme-frontend, namespace: acme }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: acme-frontend } }
+  template:
+    metadata: { labels: { app: acme-frontend } }
+    spec:
+      containers:
+      - name: frontend
+        image: YOUR_DOCKERHUB_USERNAME/acme-task-portal-frontend:latest
+        imagePullPolicy: Always
+        ports: [{ containerPort: 80 }]
+        readinessProbe: { httpGet: { path: /, port: 80 }, initialDelaySeconds: 5 }
+        livenessProbe: { httpGet: { path: /, port: 80 }, initialDelaySeconds: 15 }
+        resources:
+          requests: { cpu: 50m, memory: 64Mi }
+          limits: { cpu: 300m, memory: 256Mi }

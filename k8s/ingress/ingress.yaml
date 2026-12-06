@@ -1,0 +1,12 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: { name: acme-ingress, namespace: acme }
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: acme.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend: { service: { name: acme-frontend, port: { number: 80 } } }

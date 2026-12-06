@@ -1,0 +1,9 @@
+com\acme\taskportal\config\CorsConfig.class
+com\acme\taskportal\task\TaskRequest.class
+com\acme\taskportal\task\TaskStatus.class
+com\acme\taskportal\task\TaskService.class
+com\acme\taskportal\TaskPortalApplication.class
+com\acme\taskportal\task\TaskRepository.class
+com\acme\taskportal\task\TaskController.class
+com\acme\taskportal\task\Task.class
+com\acme\taskportal\task\TaskPriority.class
