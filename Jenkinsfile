@@ -11,12 +11,12 @@ pipeline {
     parameters {
         booleanParam(
             name: 'PUSH_IMAGES',
-            defaultValue: false,
+            defaultValue: true,
             description: 'Push Docker images to Docker Hub'
         )
         booleanParam(
             name: 'DEPLOY_KUBERNETES',
-            defaultValue: false,
+            defaultValue: true,
             description: 'Deploy images to Kubernetes'
         )
     }
