@@ -8,19 +8,6 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '20'))
     }
 
-    parameters {
-        booleanParam(
-            name: 'PUSH_IMAGES',
-            defaultValue: true,
-            description: 'Push Docker images to Docker Hub'
-        )
-        booleanParam(
-            name: 'DEPLOY_KUBERNETES',
-            defaultValue: true,
-            description: 'Deploy images to Kubernetes'
-        )
-    }
-
     environment {
         IMAGE_NAMESPACE = 'parth9912'
         APP = 'acme-task-portal'
@@ -29,12 +16,20 @@ pipeline {
 
     stages {
 
+        // 1. Checkout source code from GitHub
         stage('Checkout') {
             steps {
                 checkout scm
+
+                script {
+                    env.TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
+
+                    echo "Building Docker images with tag: ${env.TAG}"
+                }
             }
         }
 
+        // 2. Verify required tools
         stage('Verify Toolchain') {
             steps {
                 bat 'java -version'
@@ -48,12 +43,14 @@ pipeline {
             }
         }
 
+        // 3. Backend unit tests and Maven build
         stage('Backend Tests') {
             steps {
                 dir('backend') {
                     bat 'mvn -B -ntp clean verify'
                 }
             }
+
             post {
                 always {
                     junit(
@@ -64,6 +61,7 @@ pipeline {
             }
         }
 
+        // 4. Frontend tests and production build
         stage('Frontend Tests and Build') {
             steps {
                 dir('frontend') {
@@ -74,24 +72,23 @@ pipeline {
             }
         }
 
+        // 5. Scan source dependencies and filesystem
         stage('Filesystem Security Scan') {
             steps {
                 bat 'trivy fs --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed .'
             }
         }
 
+        // 6. Build backend and frontend Docker images
         stage('Build Docker Images') {
             steps {
-                script {
-                    env.TAG = "${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
-                }
-
                 bat 'docker build -t "%REGISTRY%/%IMAGE_NAMESPACE%/%APP%-backend:%TAG%" ./backend'
 
                 bat 'docker build -t "%REGISTRY%/%IMAGE_NAMESPACE%/%APP%-frontend:%TAG%" ./frontend'
             }
         }
 
+        // 7. Scan Docker images for vulnerabilities
         stage('Docker Image Security Scan') {
             steps {
                 bat 'trivy image --exit-code 1 --severity HIGH,CRITICAL "%REGISTRY%/%IMAGE_NAMESPACE%/%APP%-backend:%TAG%"'
@@ -100,14 +97,9 @@ pipeline {
             }
         }
 
+        // 8. Push images to Docker Hub
+        // Runs automatically after successful validation and image scans
         stage('Push Images to Docker Hub') {
-            when {
-                expression {
-                    params.PUSH_IMAGES &&
-                    (env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main' || env.GIT_BRANCH == 'main')
-                }
-            }
-
             steps {
                 withCredentials([
                     usernamePassword(
@@ -116,26 +108,24 @@ pipeline {
                         passwordVariable: 'REG_PASS'
                     )
                 ]) {
-                    bat 'echo %REG_PASS%| docker login %REGISTRY% -u "%REG_USER%" --password-stdin'
+                    script {
+                        try {
+                            bat 'echo %REG_PASS%| docker login %REGISTRY% -u "%REG_USER%" --password-stdin'
 
-                    bat 'docker push "%REGISTRY%/%IMAGE_NAMESPACE%/%APP%-backend:%TAG%"'
+                            bat 'docker push "%REGISTRY%/%IMAGE_NAMESPACE%/%APP%-backend:%TAG%"'
 
-                    bat 'docker push "%REGISTRY%/%IMAGE_NAMESPACE%/%APP%-frontend:%TAG%"'
-
-                    bat 'docker logout %REGISTRY%'
+                            bat 'docker push "%REGISTRY%/%IMAGE_NAMESPACE%/%APP%-frontend:%TAG%"'
+                        } finally {
+                            bat 'docker logout %REGISTRY%'
+                        }
+                    }
                 }
             }
         }
 
+        // 9. Deploy images to Minikube Kubernetes
+        // Runs only after both images have been pushed successfully
         stage('Deploy to Kubernetes') {
-            when {
-                expression {
-                    params.PUSH_IMAGES &&
-                    params.DEPLOY_KUBERNETES &&
-                    (env.BRANCH_NAME == 'main' || env.GIT_BRANCH == 'origin/main' || env.GIT_BRANCH == 'main')
-                }
-            }
-
             steps {
                 withCredentials([
                     file(
@@ -150,18 +140,24 @@ pipeline {
                     bat 'kubectl rollout status deployment/acme-backend -n acme --timeout=180s'
 
                     bat 'kubectl rollout status deployment/acme-frontend -n acme --timeout=180s'
+
+                    bat 'kubectl get pods -n acme'
                 }
             }
         }
     }
 
     post {
-        failure {
-            echo 'Pipeline failed. Inspect the failed stage and console output.'
+        success {
+            echo "CI/CD pipeline completed successfully. Deployed image tag: ${env.TAG}"
         }
 
-        success {
-            echo 'CI pipeline completed successfully.'
+        failure {
+            echo 'CI/CD pipeline failed. Check the failed stage and console output.'
+        }
+
+        always {
+            echo 'Pipeline execution finished.'
         }
     }
 }
